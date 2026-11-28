@@ -1,36 +1,150 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Smart Image Sorter
 
-## Getting Started
+A web-based AI-powered image sorting application for late-night organization sessions. Upload images, classify them with AI, and organize into flat collections with one-click approvals.
 
-First, run the development server:
+![Smart Image Sorter](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38bdf8?logo=tailwindcss)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-000?logo=vercel)
+![AI SDK](https://img.shields.io/badge/AI%20SDK-5-orange?logo=vercel)
+
+## Features
+
+- **🌙 Late-night dark mode** - Easy on the eyes with low-glare slate/pink/blue palette
+- **🤖 AI Classification** - Uses Gemini 2.5 Flash via Vercel AI Gateway to classify images
+- **📁 Flat Collections** - Organizes into sibling folders (no nesting): `DC Comics` and `Wonder Woman DC` sit side-by-side
+- **⚡ Batch Operations** - Select multiple images, classify in batch, move chunks at once
+- **🎯 Smart Rules**:
+  - NSFW → Female/NSFW bucket (always wins)
+  - SFW + Female subject → Female/NSFW
+  - SFW + Male subject → Male/SFW
+- **🔍 Collection Ranking** - Sort by relevance, count, or existing/popular folders
+- **🖼️ Full-screen Preview** - Zoom, rotate, navigate, download
+- **📦 Vercel Blob Storage** - Serverless, auto-scaling image storage
+
+## Live Demo
+
+Deploy your own: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frohailshah%2Fsmart-image-sorter)
+
+## Quick Start
+
+### Prerequisites
+
+- Node.js 22+
+- Vercel account
+- Google AI API key (Gemini)
+
+### Local Development
 
 ```bash
+# Clone and install
+git clone https://github.com/rohailshah/smart-image-sorter.git
+cd smart-image-sorter
+npm install
+
+# Configure environment
+cp .env.example .env.local
+# Add your GOOGLE_GENERATIVE_AI_API_KEY to .env.local
+
+# Run dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Vercel Deployment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Push to GitHub
+2. Import project in Vercel
+3. Add **Vercel Blob** integration (creates `BLOB_READ_WRITE_TOKEN` automatically)
+4. Add `GOOGLE_GENERATIVE_AI_API_KEY` in Vercel Environment Variables
+5. Deploy
 
-## Learn More
+## Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+├── app/
+│   ├── page.tsx           # Main application page
+│   ├── layout.tsx         # Root layout with dark theme
+│   └── globals.css        # Dark mode styles + animations
+├── actions/
+│   ├── blob.ts            # Vercel Blob operations (upload, move, list, delete)
+│   └── classify.ts        # AI classification with Gemini via AI SDK
+├── components/
+│   ├── ui/                # Reusable UI components (Button, Select, Input, Card)
+│   ├── ImageGrid.tsx      # Masonry grid with classification actions
+│   ├── CollectionsPanel.tsx # Ranked collections sidebar
+│   └── ImagePreviewModal.tsx # Full-screen image viewer
+└── lib/
+    └── utils.ts           # Shared types, constants, helpers
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How It Works
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Classification Logic
 
-## Deploy on Vercel
+```
+1. If NSFW → "FEMALE_NSFW" (bucket: female-nsfw)
+2. Else if SFW + prominent female → "FEMALE_NSFW"
+3. Else if SFW + prominent male → "MALE_SFW"
+4. Returns: bucket, flat folder_name, reason
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Folder Structure (Flat, Sibling Folders)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+female-nsfw/
+  ├── DC Comics/
+  ├── Wonder Woman DC/
+  ├── Black Cat Marvel/
+  └── [New Folder]/
+
+male-sfw/
+  ├── Batman DC/
+  ├── Dragon Ball Z/
+  ├── Pokemon/
+  └── [New Folder]/
+```
+
+### Collection Ranking Modes
+
+| Mode | Description |
+|------|-------------|
+| **Relevance + Amount** | Count × 2 + existing folder bonus |
+| **Count (Amount)** | Pure image count |
+| **Existing / Popular** | Existing folders first, then by count |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+|-----|--------|
+| `Enter` | Approve current classification |
+| `Arrow Keys` | Navigate in preview modal |
+| `+/-` | Zoom in/out in preview |
+| `0` | Reset zoom/rotation |
+| `Esc` | Close preview modal |
+
+## Environment Variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `BLOB_READ_WRITE_TOKEN` | Yes | Vercel Blob token (auto-added by integration) |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Yes | Google AI Studio API key for Gemini |
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router, Turbopack)
+- **Styling**: Tailwind CSS 4 + custom dark theme
+- **AI**: Vercel AI SDK 5 + Google Gemini 2.5 Flash
+- **Storage**: Vercel Blob (public access)
+- **Validation**: Zod schemas
+- **Icons**: Lucide React
+
+## License
+
+MIT License - feel free to use and modify.
+
+## Credits
+
+Built with [Vercel](https://vercel.com), [AI SDK](https://sdk.vercel.ai), [Gemini](https://ai.google.dev), and late-night coding sessions.
