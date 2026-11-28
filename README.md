@@ -7,24 +7,29 @@ A web-based AI-powered image sorting application for late-night organization ses
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38bdf8?logo=tailwindcss)
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000?logo=vercel)
 ![AI SDK](https://img.shields.io/badge/AI%20SDK-5-orange?logo=vercel)
+![License](https://img.shields.io/badge/License-MIT-green)
 
 ## Features
 
 - **🌙 Late-night dark mode** - Easy on the eyes with low-glare slate/pink/blue palette
 - **🤖 AI Classification** - Uses Gemini 2.5 Flash via Vercel AI Gateway to classify images
 - **📁 Flat Collections** - Organizes into sibling folders (no nesting): `DC Comics` and `Wonder Woman DC` sit side-by-side
-- **⚡ Batch Operations** - Select multiple images, classify in batch, move chunks at once
+- **⚡ Batch Operations** - Select multiple images, classify in batch (rate-limited), move chunks at once
 - **🎯 Smart Rules**:
   - NSFW → Female/NSFW bucket (always wins)
   - SFW + Female subject → Female/NSFW
   - SFW + Male subject → Male/SFW
 - **🔍 Collection Ranking** - Sort by relevance, count, or existing/popular folders
-- **🖼️ Full-screen Preview** - Zoom, rotate, navigate, download
+- **🖼️ Full-screen Preview** - Zoom, rotate, navigate, download (cross-origin safe)
 - **📦 Vercel Blob Storage** - Serverless, auto-scaling image storage
+- **🛡️ Error Resilient** - Partial upload/move failures tracked, prompt injection protection
+- **⚡ Rate Limited** - Batch classification limited to 3 concurrent requests
 
 ## Live Demo
 
-Deploy your own: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frohailshah%2Fsmart-image-sorter)
+**Production:** https://smart-image-sorter.vercel.app
+
+Deploy your own: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frohail-git%2Fsmart-image-sorter)
 
 ## Quick Start
 
@@ -38,7 +43,7 @@ Deploy your own: [![Deploy with Vercel](https://vercel.com/button)](https://verc
 
 ```bash
 # Clone and install
-git clone https://github.com/rohailshah/smart-image-sorter.git
+git clone https://github.com/rohail-git/smart-image-sorter.git
 cd smart-image-sorter
 npm install
 
@@ -52,13 +57,19 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
-### Vercel Deployment
+### Vercel Deployment (Auto on Push)
 
-1. Push to GitHub
-2. Import project in Vercel
-3. Add **Vercel Blob** integration (creates `BLOB_READ_WRITE_TOKEN` automatically)
-4. Add `GOOGLE_GENERATIVE_AI_API_KEY` in Vercel Environment Variables
-5. Deploy
+This repo includes GitHub Actions for automatic deployment:
+
+1. **Fork/Clone** this repo
+2. **Add Vercel secrets** to GitHub repo settings:
+   - `VERCEL_TOKEN` - From [Vercel Account Settings](https://vercel.com/account/tokens)
+   - `VERCEL_ORG_ID` - Run `npx vercel inspect <deployment>` to find
+   - `VERCEL_PROJECT_ID` - Run `npx vercel inspect <deployment>` to find
+3. **Add Environment Variables** in Vercel Dashboard:
+   - `GOOGLE_GENERATIVE_AI_API_KEY` - From [Google AI Studio](https://aistudio.google.com/apikey)
+4. **Enable Vercel Blob** integration in Vercel Dashboard
+5. **Push to main** → Auto-deploys to production
 
 ## Project Structure
 
@@ -140,6 +151,19 @@ male-sfw/
 - **Storage**: Vercel Blob (public access)
 - **Validation**: Zod schemas
 - **Icons**: Lucide React
+- **CI/CD**: GitHub Actions → Vercel
+
+## Recent Fixes (v2)
+
+- ✅ Fixed import order bug in ImagePreviewModal (build-breaking)
+- ✅ Added rate limiting (3 concurrent) to batch classification
+- ✅ Fixed stale closure in preview navigation
+- ✅ Fixed collection filter toggle logic
+- ✅ Added partial failure handling for uploads/moves
+- ✅ Sanitized folder names in AI prompt (injection protection)
+- ✅ Removed dead code & unused imports
+- ✅ Cross-origin safe image downloads
+- ✅ TypeScript strict mode clean
 
 ## License
 
