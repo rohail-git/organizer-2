@@ -8,6 +8,7 @@ import {
   type ImageFile,
   sanitizeFolderName,
 } from "@/lib/utils";
+import { requireAuth } from "./auth";
 
 const SOURCE_PREFIX = "source/";
 const FEMALE_NSFW_PREFIX = "female-nsfw/";
@@ -47,6 +48,7 @@ function parsePathname(pathname: string): { bucket: BucketValue; folder?: string
 }
 
 export async function listImages(bucket?: BucketValue): Promise<ImageFile[]> {
+  await requireAuth();
   const blobs = await list({ prefix: bucket ? getPrefix(bucket) : undefined });
   return blobs.blobs.map((blob) => {
     const parsed = parsePathname(blob.pathname);
@@ -62,14 +64,17 @@ export async function listImages(bucket?: BucketValue): Promise<ImageFile[]> {
 }
 
 export async function listSourceImages(): Promise<ImageFile[]> {
+  await requireAuth();
   return listImages("source");
 }
 
 export async function listTargetImages(bucket: "female-nsfw" | "male-sfw"): Promise<ImageFile[]> {
+  await requireAuth();
   return listImages(bucket);
 }
 
 export async function uploadToSource(files: File[]): Promise<{ uploaded: ImageFile[]; failed: { name: string; error: string }[] }> {
+  await requireAuth();
   const uploaded: ImageFile[] = [];
   const failed: { name: string; error: string }[] = [];
   
@@ -97,6 +102,10 @@ export async function moveImage(
   targetBucket: "female-nsfw" | "male-sfw",
   folderName: string
 ): Promise<ImageFile> {
+  await requireAuth();
+  if (!sourcePathname.startsWith(SOURCE_PREFIX)) throw new Error("Invalid source path");
+  if (targetBucket !== "female-nsfw" && targetBucket !== "male-sfw") throw new Error("Invalid target bucket");
+
   const sourceBlob = await list({ prefix: sourcePathname });
   if (sourceBlob.blobs.length === 0) throw new Error("Source image not found");
 
@@ -127,45 +136,68 @@ export async function moveImagesBatch(
   targetBucket: "female-nsfw" | "male-sfw",
   folderName: string
 ): Promise<{ moved: number; failed: string[] }> {
+  await requireAuth();
+  
+  if (targetBucket !== "female-nsfw" && targetBucket !== "male-sfw") throw new Error("Invalid target bucket");
+  for (const p of sourcePathnames) {
+    if (!p.startsWith(SOURCE_PREFIX)) throw new Error("Invalid source path: " + p);
+  }
+
   const cleanFolder = sanitizeFolderName(folderName);
-  const results = await Promise.allSettled(
+  const targetPrefix = getPrefix(targetBucket);
+  
+  // Phase 1: Copy all images to target (don't delete sources yet)
+  const copyResults = await Promise.allSettled(
     sourcePathnames.map(async (sourcePathname) => {
       const sourceBlob = await list({ prefix: sourcePathname });
-      if (sourceBlob.blobs.length === 0) throw new Error("Source image not found");
+      if (sourceBlob.blobs.length === 0) throw new Error("Source image not found: " + sourcePathname);
       
       const sourceUrl = sourceBlob.blobs[0].url;
       const response = await fetch(sourceUrl);
-      if (!response.ok) throw new Error("Failed to fetch source image");
+      if (!response.ok) throw new Error("Failed to fetch source image: " + sourcePathname);
       
       const fileBlob = await response.blob();
-      const targetPathname = `${getPrefix(targetBucket)}${cleanFolder}/${sourcePathname.split("/").pop()}`;
+      const targetPathname = `${targetPrefix}${cleanFolder}/${sourcePathname.split("/").pop()}`;
       await put(targetPathname, fileBlob, { access: "public", addRandomSuffix: false });
-      await del(sourcePathname);
-      return sourcePathname;
+      return { sourcePathname, targetPathname };
     })
   );
 
-  let moved = 0;
+  // Phase 2: Verify all copies succeeded, then delete sources
+  const moved: string[] = [];
   const failed: string[] = [];
   
-  results.forEach((result, index) => {
+  for (let i = 0; i < copyResults.length; i++) {
+    const result = copyResults[i];
+    const sourcePathname = sourcePathnames[i];
+    
     if (result.status === "fulfilled") {
-      moved++;
+      moved.push(sourcePathname);
     } else {
-      failed.push(sourcePathnames[index]);
+      failed.push(sourcePathname);
     }
-  });
+  }
+
+  // Only delete sources for successfully copied images
+  if (moved.length > 0) {
+    await Promise.allSettled(moved.map((p) => del(p)));
+  }
+
+  // If any failed, we could optionally clean up the copied targets
+  // but for now we leave them to avoid compounding errors
   
   revalidatePath("/");
-  return { moved, failed };
+  return { moved: moved.length, failed };
 }
 
 export async function deleteImage(pathname: string): Promise<void> {
+  await requireAuth();
   await del(pathname);
   revalidatePath("/");
 }
 
 export async function getFolders(bucket: "female-nsfw" | "male-sfw"): Promise<string[]> {
+  await requireAuth();
   const images = await listImages(bucket);
   const folders = new Set<string>();
   for (const img of images) {
@@ -179,6 +211,7 @@ export async function getCollections(): Promise<{
   femaleNsfw: ImageFile[];
   maleSfw: ImageFile[];
 }> {
+  await requireAuth();
   const [source, femaleNsfw, maleSfw] = await Promise.all([
     listImages("source"),
     listImages("female-nsfw"),

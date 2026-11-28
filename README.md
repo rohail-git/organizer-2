@@ -27,9 +27,9 @@ A web-based AI-powered image sorting application for late-night organization ses
 
 ## Live Demo
 
-**Production:** https://smart-image-sorter.vercel.app
+**Production:** https://organizer-2.vercel.app
 
-Deploy your own: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frohail-git%2Fsmart-image-sorter)
+Deploy your own: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frohail-git%2Forganizer-2)
 
 ## Quick Start
 
@@ -43,13 +43,14 @@ Deploy your own: [![Deploy with Vercel](https://vercel.com/button)](https://verc
 
 ```bash
 # Clone and install
-git clone https://github.com/rohail-git/smart-image-sorter.git
-cd smart-image-sorter
+git clone https://github.com/rohail-git/organizer-2.git
+cd organizer-2
 npm install
 
 # Configure environment
 cp .env.example .env.local
 # Add your GOOGLE_GENERATIVE_AI_API_KEY to .env.local
+# Optional: Set APP_PASSWORD to enable authentication
 
 # Run dev server
 npm run dev
@@ -68,6 +69,7 @@ This repo includes GitHub Actions for automatic deployment:
    - `VERCEL_PROJECT_ID` - Run `npx vercel inspect <deployment>` to find
 3. **Add Environment Variables** in Vercel Dashboard:
    - `GOOGLE_GENERATIVE_AI_API_KEY` - From [Google AI Studio](https://aistudio.google.com/apikey)
+   - `APP_PASSWORD` - Optional: Set a strong password to enable authentication
 4. **Enable Vercel Blob** integration in Vercel Dashboard
 5. **Push to main** → Auto-deploys to production
 
@@ -142,6 +144,7 @@ male-sfw/
 |----------|----------|-------------|
 | `BLOB_READ_WRITE_TOKEN` | Yes | Vercel Blob token (auto-added by integration) |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Yes | Google AI Studio API key for Gemini |
+| `APP_PASSWORD` | No | Password to protect the app (enables auth) |
 
 ## Tech Stack
 

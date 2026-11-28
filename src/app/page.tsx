@@ -21,6 +21,7 @@ import {
   getCollections,
 } from "@/actions/blob";
 import { classifyImage, classifyImagesBatch, getCollectionStats } from "@/actions/classify";
+import { logoutAction } from "@/actions/auth";
 
 export default function ImageSorterPage() {
   // State
@@ -257,6 +258,10 @@ export default function ImageSorterPage() {
     if (files.length > 0) handleUpload(files);
   };
 
+  const handleLogout = async () => {
+    await logoutAction();
+  };
+
   const handlePreview = (image: ImageFile) => {
     const allImages = [...sourceImages, ...femaleImages, ...maleImages];
     const index = allImages.findIndex((img) => img.pathname === image.pathname);
@@ -358,6 +363,10 @@ export default function ImageSorterPage() {
 
             <Button variant="ghost" size="sm" onClick={loadData} disabled={isLoading} loading={isLoading}>
               <RefreshCw className="w-4 h-4" />
+            </Button>
+
+            <Button variant="ghost" size="sm" onClick={handleLogout}>
+              Logout
             </Button>
           </div>
         </div>

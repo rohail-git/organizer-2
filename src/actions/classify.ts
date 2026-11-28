@@ -8,6 +8,7 @@ import {
   sanitizeFolderName,
 } from "@/lib/utils";
 import { list } from "@vercel/blob";
+import { requireAuth } from "./auth";
 
 const ClassificationSchema = z.object({
   bucket: z.enum(["FEMALE_NSFW", "MALE_SFW"]),
@@ -77,16 +78,18 @@ async function classifySingle(imageUrl: string, prompt: string): Promise<Classif
       folder_name: sanitizeFolderName(object.folder_name),
       reason: object.reason,
     };
-  } catch {
+  } catch (error) {
+    console.error("Classification error:", error);
     return {
       bucket: "FEMALE_NSFW" as const,
       folder_name: "General",
-      reason: "Classification failed, using fallback",
+      reason: "Classification failed: " + (error instanceof Error ? error.message : "Unknown error"),
     };
   }
 }
 
 export async function classifyImage(imageUrl: string): Promise<ClassificationResult> {
+  await requireAuth();
   const [femaleFolders, maleFolders] = await Promise.all([
     getExistingFolders("female-nsfw"),
     getExistingFolders("male-sfw"),
@@ -99,6 +102,7 @@ export async function classifyImage(imageUrl: string): Promise<ClassificationRes
 export async function classifyImagesBatch(
   imageUrls: string[]
 ): Promise<ClassificationResult[]> {
+  await requireAuth();
   const [femaleFolders, maleFolders] = await Promise.all([
     getExistingFolders("female-nsfw"),
     getExistingFolders("male-sfw"),
@@ -123,6 +127,7 @@ export async function getCollectionStats(): Promise<{
   femaleFolders: string[];
   maleFolders: string[];
 }> {
+  await requireAuth();
   const [sourceBlobs, femaleBlobs, maleBlobs] = await Promise.all([
     list({ prefix: "source/" }),
     list({ prefix: "female-nsfw/" }),
