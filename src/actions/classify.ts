@@ -5,7 +5,6 @@ import { google } from "@ai-sdk/google";
 import { z } from "zod";
 import {
   type ClassificationResult,
-  getBucketFromClassification,
   sanitizeFolderName,
 } from "@/lib/utils";
 import { list } from "@vercel/blob";
@@ -16,7 +15,11 @@ const ClassificationSchema = z.object({
   reason: z.string().max(200),
 });
 
-type ClassificationInput = z.infer<typeof ClassificationSchema>;
+const CONCURRENCY_LIMIT = 3;
+
+function escapePromptValue(value: string): string {
+  return value.replace(/[`$\\]/g, "\\$&");
+}
 
 async function getExistingFolders(bucket: "female-nsfw" | "male-sfw"): Promise<string[]> {
   const blobs = await list({ prefix: bucket === "female-nsfw" ? "female-nsfw/" : "male-sfw/" });
@@ -35,6 +38,9 @@ function buildPrompt(
   femaleFolders: string[],
   maleFolders: string[]
 ): string {
+  const safeFemale = femaleFolders.map(escapePromptValue).join(", ") || "(none)";
+  const safeMale = maleFolders.map(escapePromptValue).join(", ") || "(none)";
+  
   return `Analyze this image and return JSON matching the schema.
 
 Rules (strict priority):
@@ -44,10 +50,40 @@ Rules (strict priority):
 4. Return a SINGLE flat folder_name with NO slashes or nested folders. Sole characters sit beside franchise folders as siblings (e.g., "DC Comics" and "Wonder Woman DC" are separate sibling folders).
 5. Prefer reusing an existing folder from the chosen bucket if it matches accurately.
 
-Existing Female/NSFW folders: ${femaleFolders.join(", ") || "(none)"}
-Existing Male/SFW folders: ${maleFolders.join(", ") || "(none)"}
+Existing Female/NSFW folders: ${safeFemale}
+Existing Male/SFW folders: ${safeMale}
 
 Be concise. The reason should be one short sentence explaining the classification.`;
+}
+
+async function classifySingle(imageUrl: string, prompt: string): Promise<ClassificationResult> {
+  try {
+    const { object } = await generateObject({
+      model: google("gemini-2.5-flash"),
+      schema: ClassificationSchema,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            { type: "image", image: imageUrl },
+          ],
+        },
+      ],
+      temperature: 0.1,
+    });
+    return {
+      bucket: object.bucket,
+      folder_name: sanitizeFolderName(object.folder_name),
+      reason: object.reason,
+    };
+  } catch {
+    return {
+      bucket: "FEMALE_NSFW" as const,
+      folder_name: "General",
+      reason: "Classification failed, using fallback",
+    };
+  }
 }
 
 export async function classifyImage(imageUrl: string): Promise<ClassificationResult> {
@@ -57,27 +93,7 @@ export async function classifyImage(imageUrl: string): Promise<ClassificationRes
   ]);
 
   const prompt = buildPrompt(femaleFolders, maleFolders);
-
-  const { object } = await generateObject({
-    model: google("gemini-2.5-flash"),
-    schema: ClassificationSchema,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: prompt },
-          { type: "image", image: imageUrl },
-        ],
-      },
-    ],
-    temperature: 0.1,
-  });
-
-  return {
-    bucket: object.bucket,
-    folder_name: sanitizeFolderName(object.folder_name),
-    reason: object.reason,
-  };
+  return classifySingle(imageUrl, prompt);
 }
 
 export async function classifyImagesBatch(
@@ -89,38 +105,13 @@ export async function classifyImagesBatch(
   ]);
 
   const prompt = buildPrompt(femaleFolders, maleFolders);
+  const results: ClassificationResult[] = [];
 
-  const results = await Promise.all(
-    imageUrls.map(async (url) => {
-      try {
-        const { object } = await generateObject({
-          model: google("gemini-2.5-flash"),
-          schema: ClassificationSchema,
-          messages: [
-            {
-              role: "user",
-              content: [
-                { type: "text", text: prompt },
-                { type: "image", image: url },
-              ],
-            },
-          ],
-          temperature: 0.1,
-        });
-        return {
-          bucket: object.bucket,
-          folder_name: sanitizeFolderName(object.folder_name),
-          reason: object.reason,
-        };
-      } catch {
-        return {
-          bucket: "FEMALE_NSFW" as const,
-          folder_name: "General",
-          reason: "Classification failed, using fallback",
-        };
-      }
-    })
-  );
+  for (let i = 0; i < imageUrls.length; i += CONCURRENCY_LIMIT) {
+    const batch = imageUrls.slice(i, i + CONCURRENCY_LIMIT);
+    const batchResults = await Promise.all(batch.map((url) => classifySingle(url, prompt)));
+    results.push(...batchResults);
+  }
 
   return results;
 }

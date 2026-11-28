@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { X, ChevronLeft, ChevronRight, Download, RotateCcw, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
+// All used
 import { Button } from "./ui/Button";
 import { cn } from "@/lib/utils";
 import type { ImageFile } from "@/lib/utils";
@@ -130,13 +131,25 @@ export function ImagePreviewModal({
   );
 }
 
-function downloadImage(image: ImageFile) {
-  const a = document.createElement("a");
-  a.href = image.url;
-  a.download = image.pathname.split("/").pop() || "image";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+async function downloadImage(image: ImageFile) {
+  try {
+    const response = await fetch(image.url);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = image.pathname.split("/").pop() || "image";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch {
+    // Fallback to direct link
+    const a = document.createElement("a");
+    a.href = image.url;
+    a.download = image.pathname.split("/").pop() || "image";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
 }
-
-import { useState, useRef } from "react";

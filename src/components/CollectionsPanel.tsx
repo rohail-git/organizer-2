@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, FolderOpen, Plus, Hash, TrendingUp, Sparkles } from "lucide-react";
+import { ChevronRight, FolderOpen, Plus, Hash, Sparkles } from "lucide-react";
 import { Button } from "./ui/Button";
 import { Card, CardContent, CardHeader } from "./ui/Card";
 import { Select } from "./ui/Select";
@@ -135,7 +135,11 @@ export function CollectionsPanel({
                 collection={collection}
                 isSelected={selectedCollection?.bucket === collection.bucket && selectedCollection?.folder === collection.folder}
                 onClick={() => onSelectCollection(collection)}
-                onFilterClick={() => onFilterByCollection(selectedCollection?.bucket === collection.bucket && selectedCollection?.folder === collection.folder ? null : collection)}
+                onFilterClick={() => onFilterByCollection(
+                  selectedCollection?.bucket === collection.bucket && selectedCollection?.folder === collection.folder
+                    ? null
+                    : collection
+                )}
               />
             ))}
           </div>
@@ -154,7 +158,11 @@ export function CollectionsPanel({
                 collection={collection}
                 isSelected={selectedCollection?.bucket === collection.bucket && selectedCollection?.folder === collection.folder}
                 onClick={() => onSelectCollection(collection)}
-                onFilterClick={() => onFilterByCollection(selectedCollection?.bucket === collection.bucket && selectedCollection?.folder === collection.folder ? null : collection)}
+                onFilterClick={() => onFilterByCollection(
+                  selectedCollection?.bucket === collection.bucket && selectedCollection?.folder === collection.folder
+                    ? null
+                    : collection
+                )}
               />
             ))}
           </div>

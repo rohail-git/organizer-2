@@ -69,21 +69,27 @@ export async function listTargetImages(bucket: "female-nsfw" | "male-sfw"): Prom
   return listImages(bucket);
 }
 
-export async function uploadToSource(files: File[]): Promise<ImageFile[]> {
-  const results: ImageFile[] = [];
+export async function uploadToSource(files: File[]): Promise<{ uploaded: ImageFile[]; failed: { name: string; error: string }[] }> {
+  const uploaded: ImageFile[] = [];
+  const failed: { name: string; error: string }[] = [];
+  
   for (const file of files) {
-    const pathname = `${SOURCE_PREFIX}${file.name}`;
-    const blob = await put(pathname, file, { access: "public", addRandomSuffix: true });
-    results.push({
-      pathname: blob.pathname,
-      url: blob.url,
-      size: file.size,
-      uploadedAt: new Date().toISOString(),
-      bucket: "source",
-    });
+    try {
+      const pathname = `${SOURCE_PREFIX}${file.name}`;
+      const blob = await put(pathname, file, { access: "public", addRandomSuffix: true });
+      uploaded.push({
+        pathname: blob.pathname,
+        url: blob.url,
+        size: file.size,
+        uploadedAt: new Date().toISOString(),
+        bucket: "source",
+      });
+    } catch (error) {
+      failed.push({ name: file.name, error: error instanceof Error ? error.message : "Upload failed" });
+    }
   }
   revalidatePath("/");
-  return results;
+  return { uploaded, failed };
 }
 
 export async function moveImage(
@@ -121,32 +127,35 @@ export async function moveImagesBatch(
   targetBucket: "female-nsfw" | "male-sfw",
   folderName: string
 ): Promise<{ moved: number; failed: string[] }> {
-  let moved = 0;
-  const failed: string[] = [];
   const cleanFolder = sanitizeFolderName(folderName);
-
-  for (const sourcePathname of sourcePathnames) {
-    try {
+  const results = await Promise.allSettled(
+    sourcePathnames.map(async (sourcePathname) => {
       const sourceBlob = await list({ prefix: sourcePathname });
-      if (sourceBlob.blobs.length === 0) {
-        failed.push(sourcePathname);
-        continue;
-      }
+      if (sourceBlob.blobs.length === 0) throw new Error("Source image not found");
+      
       const sourceUrl = sourceBlob.blobs[0].url;
       const response = await fetch(sourceUrl);
-      if (!response.ok) {
-        failed.push(sourcePathname);
-        continue;
-      }
+      if (!response.ok) throw new Error("Failed to fetch source image");
+      
       const fileBlob = await response.blob();
       const targetPathname = `${getPrefix(targetBucket)}${cleanFolder}/${sourcePathname.split("/").pop()}`;
       await put(targetPathname, fileBlob, { access: "public", addRandomSuffix: false });
       await del(sourcePathname);
+      return sourcePathname;
+    })
+  );
+
+  let moved = 0;
+  const failed: string[] = [];
+  
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") {
       moved++;
-    } catch {
-      failed.push(sourcePathname);
+    } else {
+      failed.push(sourcePathnames[index]);
     }
-  }
+  });
+  
   revalidatePath("/");
   return { moved, failed };
 }

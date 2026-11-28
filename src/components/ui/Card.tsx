@@ -51,15 +51,16 @@ export const CardContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
 );
 CardContent.displayName = "CardContent";
 
-export const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  ({ className, children, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn("px-4 py-3 border-t border-slate-800 bg-slate-900/30", className)}
-      {...props}
-    >
-      {children}
-    </div>
-  )
-);
-CardFooter.displayName = "CardFooter";
+// CardFooter reserved for future use
+// export const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+//   ({ className, children, ...props }, ref) => (
+//     <div
+//       ref={ref}
+//       className={cn("px-4 py-3 border-t border-slate-800 bg-slate-900/30", className)}
+//       {...props}
+//     >
+//       {children}
+//     </div>
+//   )
+// );
+// CardFooter.displayName = "CardFooter";

@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Image from "next/image";
-import { Upload, RefreshCw, Trash2, CheckCheck, Move, FolderOpen, Sparkles, Zap } from "lucide-react";
+import { Upload, RefreshCw, CheckCheck, Move, FolderOpen, Sparkles, Zap, Trash2 } from "lucide-react";
+// Trash2 reserved for future delete functionality
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
@@ -10,15 +11,12 @@ import { Input } from "@/components/ui/Input";
 import { ImageGrid } from "@/components/ImageGrid";
 import { CollectionsPanel } from "@/components/CollectionsPanel";
 import { ImagePreviewModal } from "@/components/ImagePreviewModal";
-import { cn } from "@/lib/utils";
+import { cn, getBucketFromClassification } from "@/lib/utils";
 import type { ImageFile, Collection, ClassificationResult, BucketValue } from "@/lib/utils";
 import {
-  listSourceImages,
-  listTargetImages,
   uploadToSource,
   moveImage,
   moveImagesBatch,
-  deleteImage,
   getFolders,
   getCollections,
 } from "@/actions/blob";
@@ -50,6 +48,7 @@ export default function ImageSorterPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [showClassifiedOnly, setShowClassifiedOnly] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const previewIndexRef = useRef(0);
 
   // Load initial data
   const loadData = useCallback(async () => {
@@ -112,6 +111,11 @@ export default function ImageSorterPage() {
       setTargetFolder(folders[0] || "");
     }
   }, [targetBucket, stats.femaleFolders, stats.maleFolders]);
+
+  // Keep previewIndexRef in sync
+  useEffect(() => {
+    previewIndexRef.current = previewIndex;
+  }, [previewIndex]);
 
   // Handlers
   const handleToggleSelect = (pathname: string) => {
@@ -258,6 +262,7 @@ export default function ImageSorterPage() {
     const index = allImages.findIndex((img) => img.pathname === image.pathname);
     setPreviewImage(image);
     setPreviewIndex(index);
+    previewIndexRef.current = index;
   };
 
   const handlePreviewClose = () => {
@@ -266,10 +271,12 @@ export default function ImageSorterPage() {
 
   const handlePreviewNav = (direction: "prev" | "next") => {
     const allImages = [...sourceImages, ...femaleImages, ...maleImages];
-    const newIndex = direction === "prev" ? previewIndex - 1 : previewIndex + 1;
+    const currentIndex = previewIndexRef.current;
+    const newIndex = direction === "prev" ? currentIndex - 1 : currentIndex + 1;
     if (newIndex >= 0 && newIndex < allImages.length) {
       setPreviewImage(allImages[newIndex]);
       setPreviewIndex(newIndex);
+      previewIndexRef.current = newIndex;
     }
   };
 
@@ -291,15 +298,13 @@ export default function ImageSorterPage() {
     if (!selectedCollection) return sourceImages;
     return sourceImages.filter((img) => {
       const classification = classifications.get(img.pathname);
-      return classification && 
+      if (!classification) return true; // Show unclassified images too
+      return (
         getBucketFromClassification(classification.bucket) === selectedCollection.bucket &&
-        classification.folder_name === selectedCollection.folder;
+        classification.folder_name === selectedCollection.folder
+      );
     });
   }, [sourceImages, classifications, selectedCollection]);
-
-  function getBucketFromClassification(bucket: "FEMALE_NSFW" | "MALE_SFW"): "female-nsfw" | "male-sfw" {
-    return bucket === "FEMALE_NSFW" ? "female-nsfw" : "male-sfw";
-  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">

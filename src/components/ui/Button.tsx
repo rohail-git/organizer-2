@@ -4,7 +4,7 @@ import { ButtonHTMLAttributes, forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost"; // danger reserved for future
   size?: "sm" | "md" | "lg";
   loading?: boolean;
 }
@@ -17,7 +17,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       primary: "bg-pink-600 text-white hover:bg-pink-500 active:bg-pink-700",
       secondary: "bg-slate-800 text-slate-100 border border-slate-700 hover:bg-slate-700 active:bg-slate-600",
       ghost: "text-slate-300 hover:bg-slate-800/50 active:bg-slate-800",
-      danger: "bg-red-600 text-white hover:bg-red-500 active:bg-red-700",
+      // danger: "bg-red-600 text-white hover:bg-red-500 active:bg-red-700", // reserved
     };
 
     const sizes = {

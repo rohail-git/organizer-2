@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
-import { Check, X, Move, Eye, MoreVertical } from "lucide-react";
+import { Check, X, Move } from "lucide-react";
 import { Button } from "./ui/Button";
 import { Card, CardContent } from "./ui/Card";
-import { cn } from "@/lib/utils";
+import { cn, getBucketFromClassification } from "@/lib/utils";
 import type { ImageFile, ClassificationResult } from "@/lib/utils";
 
 interface ImageGridProps {
@@ -35,13 +34,6 @@ export function ImageGrid({
   classifications,
   showClassifiedOnly = false,
 }: ImageGridProps) {
-  const [expandedPreview, setExpandedPreview] = useState<ImageFile | null>(null);
-  const [customMoveState, setCustomMoveState] = useState<{
-    pathname: string;
-    bucket: "female-nsfw" | "male-sfw";
-    folder: string;
-  } | null>(null);
-
   const filteredImages = showClassifiedOnly
     ? images.filter((img) => classifications.has(img.pathname))
     : images;
@@ -193,13 +185,11 @@ export function ImageGrid({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          setCustomMoveState({
-                            pathname: image.pathname,
-                            bucket: getBucketFromClassification(classification!.bucket),
-                            folder: classification!.folder_name,
-                          });
-                        }}
+                        onClick={() => onMoveCustom(
+                          image.pathname,
+                          getBucketFromClassification(classification!.bucket) as "female-nsfw" | "male-sfw",
+                          classification!.folder_name
+                        )}
                         disabled={processing}
                         className="w-8"
                         aria-label="Move to custom folder"
@@ -226,8 +216,4 @@ export function ImageGrid({
       })}
     </div>
   );
-}
-
-function getBucketFromClassification(bucket: "FEMALE_NSFW" | "MALE_SFW"): "female-nsfw" | "male-sfw" {
-  return bucket === "FEMALE_NSFW" ? "female-nsfw" : "male-sfw";
 }
